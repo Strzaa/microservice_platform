@@ -1,0 +1,56 @@
+version: "3"
+
+volumes:
+  postgres:
+    driver: local
+  gitea-data:
+    driver: local
+  gitea-config:
+    driver: local
+  action-data:
+    driver: local
+
+services:
+  server:
+    image: gitea/gitea:1.22
+    environment:
+      - GITEA__database__DB_TYPE=postgres
+      - GITEA__database__HOST=db:5432
+      - GITEA__database__NAME="${GITEA_NAME}"
+      - GITEA__database__USER="${GITEA_USER}"
+      - GITEA__database__PASSWD="${GITEA_PASSWD}"
+    restart: always
+    volumes:
+      - gitea-data:/var/lib/gitea
+      - gitea-config:/etc/gitea
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "3000:3000"
+      - "2222:2222"
+    depends_on:
+      - db
+
+  runner:
+    image: gitea/act_runner:0.2.10
+    environment:
+      CONFIG_FILE: /config.yaml
+      GITEA_INSTANCE_URL: "http://10.7.181.29:3000/"
+      GITEA_RUNNER_REGISTRATION_TOKEN: "${GITEA_TOKEN}"
+    restart: always
+    volumes:
+      - ./config.yaml:/config.yaml
+      - action-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - server
+
+  db:
+    image: postgres:14
+    restart: always
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - postgres:/var/lib/postgresql/data
